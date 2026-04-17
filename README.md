@@ -39,6 +39,37 @@ BuildPlayAffiliate/
 3. Frontend will be available at http://localhost:3000
 4. Backend API will be available at http://localhost:8000
 
+## Testing Infrastructure
+
+The repository now includes baseline testing infrastructure across backend, frontend, and E2E layers:
+
+- **Backend:** Vitest + in-memory Postgres testing via `pg-mem`
+- **Frontend:** Vitest + React Testing Library
+- **E2E:** Playwright test scaffolding
+- **Test DB:** `docker-compose.test.yml` with isolated Postgres on port `5433`
+
+### Install dependencies
+
+```bash
+npm install
+```
+
+### Run tests
+
+```bash
+npm run test:backend
+npm run test:frontend
+npm run test:e2e:list
+npm run test:all
+```
+
+### Test database helpers
+
+```bash
+npm run test:db:up
+npm run test:db:down
+```
+
 ## Workflow
 
 See [buildplay-workflow-spec.md](buildplay-workflow-spec.md) for the complete agent workflow, triggers, dependencies, and safeguards.

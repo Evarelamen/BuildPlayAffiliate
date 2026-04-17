@@ -26,3 +26,8 @@ logs/
 
 # Docker
 docker-compose.override.yml
+
+# Test artifacts
+coverage/
+playwright-report/
+test-results/

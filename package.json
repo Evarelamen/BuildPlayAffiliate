@@ -1,0 +1,21 @@
+{
+  "name": "buildplay-affiliate",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "test:backend": "npm --workspace backend run test",
+    "test:frontend": "npm --workspace frontend run test",
+    "test:e2e": "playwright test",
+    "test:e2e:list": "playwright test --list",
+    "test:all": "npm run test:backend && npm run test:frontend && npm run test:e2e:list",
+    "test:db:up": "docker compose -f docker-compose.test.yml up -d",
+    "test:db:down": "docker compose -f docker-compose.test.yml down -v"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.53.0"
+  }
+}

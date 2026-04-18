@@ -1,0 +1,207 @@
+// BuildPlay affiliate marketing – Prisma schema
+//
+// Models reflect the agent workflow described in buildplay-workflow-spec.md:
+// Build_Research -> Landing_Page -> Email_Funnel
+// TikTok_Content + Landing_Page + Email_Funnel -> Compliance_and_Trust
+// Compliance_and_Trust -> Human_Approval -> Publisher -> (CRO_Optimization, Analytics)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- Enums ---------------------------------------------------------------
+
+enum TriggerKind {
+  DAILY
+  WEEKLY
+  MONTHLY
+  MANUAL
+}
+
+enum RunStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+  BLOCKED
+  SKIPPED
+}
+
+enum ContentType {
+  TIKTOK_SCRIPT
+  LANDING_PAGE
+  EMAIL
+}
+
+enum ContentStatus {
+  DRAFT
+  PENDING_COMPLIANCE
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  PUBLISHED
+}
+
+enum ComplianceVerdict {
+  PASS
+  WARN
+  FAIL
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+}
+
+enum BuildTier {
+  T600
+  T800
+  T1000
+}
+
+enum MetricPeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+// --- Core models ---------------------------------------------------------
+
+model Agent {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String
+  schedule    String // cron expression, or "manual"
+  trigger     TriggerKind
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  runs AgentRun[]
+
+  @@map("agents")
+}
+
+model AgentRun {
+  id           String    @id @default(cuid())
+  agentName    String
+  trigger      TriggerKind
+  status       RunStatus @default(PENDING)
+  input        Json?
+  output       Json?
+  error        String?
+  parentRunId  String?
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  agent      Agent?      @relation(fields: [agentName], references: [name], onDelete: SetNull, onUpdate: Cascade)
+  parentRun  AgentRun?   @relation("RunParent", fields: [parentRunId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  childRuns  AgentRun[]  @relation("RunParent")
+  artifacts  ContentArtifact[]
+
+  @@index([agentName])
+  @@index([trigger])
+  @@index([status])
+  @@map("agent_runs")
+}
+
+model Build {
+  id          String    @id @default(cuid())
+  tier        BuildTier
+  name        String
+  components  Json
+  totalPrice  Decimal   @db.Decimal(10, 2)
+  validated   Boolean   @default(false)
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  artifacts ContentArtifact[]
+
+  @@map("builds")
+}
+
+model ContentArtifact {
+  id            String        @id @default(cuid())
+  type          ContentType
+  status        ContentStatus @default(DRAFT)
+  title         String
+  payload       Json
+  buildId       String?
+  sourceRunId   String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  build             Build?              @relation(fields: [buildId], references: [id], onDelete: SetNull)
+  sourceRun         AgentRun?           @relation(fields: [sourceRunId], references: [id], onDelete: SetNull)
+  complianceReviews ComplianceReview[]
+  approvals         HumanApproval[]
+  published         PublishedItem[]
+
+  @@index([type])
+  @@index([status])
+  @@map("content_artifacts")
+}
+
+model ComplianceReview {
+  id         String             @id @default(cuid())
+  artifactId String
+  verdict    ComplianceVerdict
+  findings   Json
+  reviewedBy String // agent name or human identifier
+  createdAt  DateTime           @default(now())
+
+  artifact ContentArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@index([artifactId])
+  @@map("compliance_reviews")
+}
+
+model HumanApproval {
+  id         String           @id @default(cuid())
+  artifactId String
+  approver   String
+  decision   ApprovalDecision
+  notes      String?
+  decidedAt  DateTime         @default(now())
+
+  artifact ContentArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@index([artifactId])
+  @@map("human_approvals")
+}
+
+model PublishedItem {
+  id          String   @id @default(cuid())
+  artifactId  String
+  platform    String // e.g. tiktok, web, convertkit
+  externalId  String?
+  url         String?
+  publishedAt DateTime @default(now())
+  metadata    Json?
+
+  artifact ContentArtifact @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@index([artifactId])
+  @@index([platform])
+  @@map("published_items")
+}
+
+model MetricSnapshot {
+  id          String       @id @default(cuid())
+  period      MetricPeriod
+  source      String // e.g. tiktok, google_analytics, convertkit
+  payload     Json
+  capturedAt  DateTime     @default(now())
+
+  @@index([period])
+  @@index([source])
+  @@map("metric_snapshots")
+}
